@@ -1554,6 +1554,7 @@ namespace mathtext {
 
 		const uint8_t format = data[charset_offset];
 		std::vector<std::string> charset;
+		uint32_t offset;
 
 		switch (format) {
 		case 0:
@@ -1569,6 +1570,30 @@ namespace mathtext {
 				sid = bswap_16(sid);
 #endif // IS_LITTLE_ENDIAN
 				charset.push_back(cff_sid_to_string(sid, string_index));
+			}
+			break;
+		case 2:
+			charset.push_back(".notdef");
+			offset = 1;
+			while (charset.size() < nglyph) {
+				uint16_t sid, nid;
+				if (!(charset_offset + offset + 4 <= data.size())) {
+					ERROR_ACCESS("CFF Charset");
+				}
+				memcpy(&sid, &data[charset_offset + offset], 2);
+				memcpy(&nid, &data[charset_offset + offset + 2], 2);
+#ifdef IS_LITTLE_ENDIAN
+				sid = bswap_16(sid);
+				nid = bswap_16(nid);
+#endif // IS_LITTLE_ENDIAN
+				offset += 4;
+				size_t n = static_cast<size_t>(nid) + 1;
+				if (n > nglyph - charset.size()) {
+					ERROR_ACCESS("CFF Charset");
+				}
+				for (size_t i = 0; i < n; ++i) {
+					charset.push_back(cff_sid_to_string(sid + i, string_index));
+				}
 			}
 			break;
 		default:
